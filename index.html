@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Póker para dos</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, sans-serif; color: #fff;
+    background: radial-gradient(circle at 50% 40%, #17734a, #06311f) fixed;
+    min-height: 100dvh;
+    padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  }
+  [hidden] { display: none !important; }
+  section { max-width: 440px; margin: 0 auto; }
+  .centro { display: flex; flex-direction: column; gap: 14px; text-align: center; padding-top: 12vh; }
+  h1 { font-size: 1.8rem; }
+  input[type=text] {
+    width: 100%; padding: 14px; border: 0; border-radius: 10px; font-size: 1.1rem; text-align: center;
+  }
+  button {
+    border: 0; border-radius: 10px; padding: 14px 8px; font-size: 1rem; font-weight: 700;
+    background: #f2c14e; color: #1d1d1d; touch-action: manipulation;
+  }
+  button.gris { background: #dfe6e2; }
+  button.rojo { background: #e05a4f; color: #fff; }
+  button:disabled { opacity: .45; }
+  .suave { opacity: .75; font-size: .9rem; }
+  #codigo { font-size: 1.7rem; letter-spacing: 3px; font-weight: 800; user-select: all; }
+
+  #mesa { display: flex; flex-direction: column; gap: 10px; min-height: calc(100dvh - 26px); }
+  header { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
+  header button { padding: 6px 10px; font-size: .8rem; }
+  #conexion { min-height: 1.2em; text-align: center; font-size: .85rem; color: #ffd9a0; }
+  .jugador { background: #0004; border: 2px solid transparent; border-radius: 14px; padding: 10px; text-align: center; }
+  .jugador.turno { border-color: #f2c14e; }
+  .datos { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 8px; font-weight: 700; }
+  .info { min-height: 1.3em; font-size: .9rem; margin-top: 6px; color: #ffe7a8; }
+  .cartas { display: flex; justify-content: center; gap: 6px; }
+  .carta {
+    width: min(16vw, 62px); aspect-ratio: 5 / 7; border-radius: 8px; background: #fff; color: #111;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 1.35rem; line-height: 1.1;
+  }
+  .carta.roja { color: #c62828; }
+  .carta.dorso { background: repeating-linear-gradient(45deg, #8e1f1f 0 6px, #b53030 6px 12px); border: 3px solid #fff; }
+  .carta.hueco { background: #0003; border: 2px dashed #fff4; }
+  #centro { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; text-align: center; }
+  #bote { font-size: 1.15rem; font-weight: 700; }
+  #mensaje { min-height: 2.6em; color: #ffe7a8; font-weight: 600; }
+  #acciones { min-height: 170px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
+  .fila { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  .fila.chica button { padding: 8px 4px; font-size: .85rem; }
+  input[type=range] { width: 100%; height: 32px; accent-color: #f2c14e; }
+</style>
+</head>
+<body>
+
+<section id="inicio" class="centro">
+  <h1>♠️ Póker para dos ♥️</h1>
+  <p class="suave">Texas Hold'em · fichas ficticias</p>
+  <input type="text" id="nombre" maxlength="12" placeholder="Tu nombre" autocomplete="off">
+  <button id="crear">Crear mesa</button>
+  <input type="text" id="entrada" maxlength="9" placeholder="Código de mesa" autocomplete="off" autocapitalize="characters">
+  <button id="unirse" class="gris">Unirse</button>
+  <p id="aviso" class="suave"></p>
+</section>
+
+<section id="espera" class="centro" hidden>
+  <h1 id="titulo-espera">Mesa creada</h1>
+  <p>Código de mesa:</p>
+  <p id="codigo"></p>
+  <button id="compartir">Enviar enlace</button>
+  <p id="estado-espera" class="suave"></p>
+  <button id="cancelar" class="gris">Cancelar</button>
+</section>
+
+<section id="mesa" hidden>
+  <header><span id="titulo"></span><button id="salir" class="gris">Salir</button></header>
+  <div id="conexion"></div>
+  <div class="jugador" id="rival">
+    <div class="datos"><span class="nom"></span><span class="fic"></span></div>
+    <div class="cartas"></div>
+    <div class="info"></div>
+  </div>
+  <div id="centro">
+    <div id="bote"></div>
+    <div class="cartas" id="comunes"></div>
+    <div id="mensaje"></div>
+  </div>
+  <div class="jugador" id="yo">
+    <div class="datos"><span class="nom"></span><span class="fic"></span></div>
+    <div class="cartas"></div>
+    <div class="info"></div>
+  </div>
+  <div id="acciones">
+    <div id="apostar">
+      <div class="fila chica">
+        <button class="gris" data-t="min">Mínimo</button>
+        <button class="gris" data-t="medio">½ bote</button>
+        <button class="gris" data-t="bote">Bote</button>
+        <button class="gris" data-t="max">Máximo</button>
+      </div>
+      <input type="range" id="cantidad">
+    </div>
+    <div class="fila" id="botones">
+      <button id="retirar" class="rojo">Retirarse</button>
+      <button id="igualar" class="gris">Pasar</button>
+      <button id="subir">Subir</button>
+    </div>
+    <button id="listo">Siguiente mano</button>
+  </div>
+</section>
+
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+
+<script id="motor">
+// ---------- Reglas del juego ----------
+const FICHAS = 1000, CIEGA_P = 10, CIEGA_G = 20;
+const JUGADAS = ['Carta alta', 'Pareja', 'Doble pareja', 'Trío', 'Escalera', 'Color', 'Full', 'Póker', 'Escalera de color'];
+const rango = c => (c % 13) + 2;
+const palo = c => Math.floor(c / 13);
+
+function azar(n) {                       // entero 0..n-1 sin sesgo
+  const lim = Math.floor(4294967296 / n) * n, b = new Uint32Array(1);
+  do { crypto.getRandomValues(b); } while (b[0] >= lim);
+  return b[0] % n;
+}
+function barajar() {
+  const m = [...Array(52).keys()];
+  for (let i = 51; i > 0; i--) { const j = azar(i + 1); [m[i], m[j]] = [m[j], m[i]]; }
+  return m;
+}
+function valor5(cartas) {
+  const r = cartas.map(rango).sort((a, b) => b - a);
+  const color = cartas.every(c => palo(c) === palo(cartas[0]));
+  const u = [...new Set(r)];
+  let esc = 0;
+  if (u.length === 5) {
+    if (u[0] - u[4] === 4) esc = u[0];
+    else if (u[0] === 14 && u[1] === 5) esc = 5;   // A-2-3-4-5
+  }
+  const g = u.map(v => [v, r.filter(x => x === v).length]).sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  const orden = g.map(x => x[0]);
+  if (esc && color) return [8, esc];
+  if (g[0][1] === 4) return [7, ...orden];
+  if (g[0][1] === 3 && g[1][1] === 2) return [6, ...orden];
+  if (color) return [5, ...r];
+  if (esc) return [4, esc];
+  if (g[0][1] === 3) return [3, ...orden];
+  if (g[0][1] === 2 && g[1][1] === 2) return [2, ...orden];
+  if (g[0][1] === 2) return [1, ...orden];
+  return [0, ...r];
+}
+function comparar(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
+}
+function mejor(cartas) {                 // mejor mano de 5 entre 5, 6 o 7 cartas
+  let top = null;
+  const n = cartas.length;
+  for (let m = 0; m < (1 << n); m++) {
+    const sel = cartas.filter((_, i) => m & (1 << i));
+    if (sel.length !== 5) continue;
+    const v = valor5(sel);
+    if (!top || comparar(v, top) > 0) top = v;
+  }
+  return top;
+}
+const nombreJugada = v => v[0] === 8 && v[1] === 14 ? 'Escalera real' : JUGADAS[v[0]];
+
+function nuevaPartida(n0, n1) {
+  const j = [n0, n1].map(nombre => ({ nombre, fichas: FICHAS, apuesta: 0, cartas: [] }));
+  const s = { j, dealer: 1, mano: 0, seq: 0 };
+  nuevaMano(s);
+  return s;
+}
+function poner(p, n) { p.apuesta += n; p.fichas -= n; p.allin = p.fichas === 0; }
+
+function nuevaMano(s) {
+  s.mano++; s.seq++;
+  s.dealer = 1 - s.dealer;
+  s.mazo = barajar();
+  s.mesa = []; s.bote = 0; s.msg = ''; s.mostrar = false; s.fase = 'juego';
+  for (const p of s.j) {
+    Object.assign(p, { apuesta: 0, allin: false, actuado: false, listo: false, ultima: '' });
+    p.cartas = [s.mazo.pop(), s.mazo.pop()];
+  }
+  const d = s.j[s.dealer], o = s.j[1 - s.dealer];
+  poner(d, Math.min(CIEGA_P, d.fichas));         // en heads-up el dealer pone la ciega pequeña
+  poner(o, Math.min(CIEGA_G, o.fichas));
+  s.apuestaMax = Math.max(d.apuesta, o.apuesta);
+  s.subidaMin = CIEGA_G;
+  s.turno = s.dealer;                            // preflop habla primero el dealer
+  if (cerrada(s)) cerrarCalle(s);
+}
+function cerrada(s) {
+  const [a, b] = s.j;
+  if (a.allin && b.allin) return true;
+  if (a.allin) return b.apuesta >= a.apuesta;
+  if (b.allin) return a.apuesta >= b.apuesta;
+  return a.actuado && b.actuado && a.apuesta === b.apuesta;
+}
+function limites(s, i) {
+  const p = s.j[i], r = s.j[1 - i];
+  const max = Math.min(p.apuesta + p.fichas, r.apuesta + r.fichas);  // no más de lo que el rival puede cubrir
+  if (max <= s.apuestaMax) return null;
+  return { min: Math.min(s.apuestaMax + s.subidaMin, max), max };
+}
+function accion(s, i, tipo, cantidad) {
+  if (s.fase !== 'juego' || s.turno !== i) return false;
+  const p = s.j[i], r = s.j[1 - i];
+  const deuda = s.apuestaMax - p.apuesta;
+  if (tipo === 'retirar') {
+    p.ultima = 'Se retira';
+    const total = s.bote + p.apuesta + r.apuesta;
+    r.fichas += total; p.apuesta = r.apuesta = 0;
+    finMano(s, `${p.nombre} se retira. ${r.nombre} gana ${total}.`);
+  } else {
+    if (tipo === 'igualar') {
+      poner(p, Math.min(deuda, p.fichas));
+      p.ultima = !deuda ? 'Pasa' : p.allin ? 'All-in' : 'Iguala';
+    } else if (tipo === 'subir') {
+      const l = limites(s, i);
+      cantidad = Math.floor(Number(cantidad));
+      if (!l || !(cantidad >= l.min && cantidad <= l.max)) return false;
+      const verbo = s.apuestaMax ? 'Sube a' : 'Apuesta';
+      s.subidaMin = Math.max(s.subidaMin, cantidad - s.apuestaMax);
+      poner(p, cantidad - p.apuesta);
+      s.apuestaMax = cantidad;
+      r.actuado = false;
+      p.ultima = `${p.allin ? 'All-in' : verbo} ${cantidad}`;
+    } else return false;
+    p.actuado = true;
+    if (cerrada(s)) cerrarCalle(s); else s.turno = 1 - i;
+  }
+  s.seq++;
+  return true;
+}
+function cerrarCalle(s) {
+  const [a, b] = s.j;
+  const dif = a.apuesta - b.apuesta;             // devolver la parte no igualada
+  if (dif > 0) poner(a, -dif);
+  if (dif < 0) poner(b, dif);
+  s.bote += a.apuesta + b.apuesta;
+  for (const p of s.j) { p.apuesta = 0; p.actuado = false; }
+  s.apuestaMax = 0; s.subidaMin = CIEGA_G;
+  if (s.mesa.length === 5) return enfrentar(s);
+  const n = s.mesa.length ? 1 : 3;
+  for (let i = 0; i < n; i++) s.mesa.push(s.mazo.pop());
+  if (a.allin || b.allin) return cerrarCalle(s); // ya no se puede apostar
+  s.turno = 1 - s.dealer;                        // postflop habla primero el no-dealer
+}
+function enfrentar(s) {
+  const [a, b] = s.j, bote = s.bote;
+  const va = mejor([...a.cartas, ...s.mesa]), vb = mejor([...b.cartas, ...s.mesa]);
+  const c = comparar(va, vb);
+  s.mostrar = true;
+  if (c === 0) {
+    const mitad = Math.floor(bote / 2);
+    a.fichas += mitad; b.fichas += mitad;
+    s.j[1 - s.dealer].fichas += bote - 2 * mitad;
+    return finMano(s, `Empate (${nombreJugada(va)}): se reparten ${bote}.`);
+  }
+  const g = c > 0 ? a : b;
+  g.fichas += bote;
+  finMano(s, `${g.nombre} gana ${bote} con ${nombreJugada(c > 0 ? va : vb)}.`);
+}
+function finMano(s, msg) {
+  s.bote = 0; s.turno = null; s.msg = msg;
+  const sinFichas = s.j.find(p => p.fichas === 0);
+  s.fase = sinFichas ? 'final' : 'fin';
+  if (sinFichas) s.msg += ` 🏆 ${s.j.find(p => p !== sinFichas).nombre} gana la partida.`;
+}
+function marcarListo(s, i) {
+  if (s.fase === 'juego' || s.j[i].listo) return false;
+  s.j[i].listo = true; s.seq++;
+  if (s.j[0].listo && s.j[1].listo) {
+    if (s.fase === 'final') for (const p of s.j) p.fichas = FICHAS;
+    nuevaMano(s);
+  }
+  return true;
+}
+// Lo que puede ver el jugador i: las cartas del rival solo en el enfrentamiento
+function vista(s, i) {
+  const p = s.j[i], r = s.j[1 - i];
+  const datos = (x, k) => ({ nombre: x.nombre, fichas: x.fichas, apuesta: x.apuesta, ultima: x.ultima,
+                             listo: x.listo, dealer: s.dealer === k });
+  const todas = [...p.cartas, ...s.mesa];
+  return {
+    seq: s.seq, mano: s.mano, fase: s.fase, mesa: s.mesa, bote: s.bote, msg: s.msg,
+    miTurno: s.turno === i, turnoRival: s.turno === 1 - i,
+    yo: { ...datos(p, i), cartas: p.cartas, jugada: todas.length >= 5 ? nombreJugada(mejor(todas)) : '' },
+    rival: { ...datos(r, 1 - i), cartas: s.mostrar ? r.cartas : [null, null] },
+    apuestaMax: s.apuestaMax, deuda: Math.min(s.apuestaMax - p.apuesta, p.fichas),
+    limites: s.turno === i ? limites(s, i) : null
+  };
+}
+</script>
+
+<script>
+// ---------- Red (MQTT sobre WebSocket, mensajes cifrados con AES-GCM) ----------
+const BROKERS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://test.mosquitto.org:8081/mqtt'
+];
+const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const $ = id => document.getElementById(id);
+const leer = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const borrar = k => { try { localStorage.removeItem(k); } catch {} };
+
+let soyAnfitrion = false, codigo = '', cliente, clave, tema;
+let partida = null, invitado = null, miNombre = '', V = null, visto = 0;
+
+let miId = leer('pk:id');
+if (!miId) { miId = Array.from({ length: 12 }, () => LETRAS[azar(LETRAS.length)]).join(''); guardar('pk:id', miId); }
+
+async function sha(t) { return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))); }
+
+async function enviar(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, clave,
+                           new TextEncoder().encode(JSON.stringify(obj))));
+  cliente.publish(`${tema}/${soyAnfitrion ? 'a' : 'i'}`, btoa(String.fromCharCode(...iv, ...c)));
+}
+async function recibir(texto) {
+  let m;
+  try {
+    const b = Uint8Array.from(atob(texto), ch => ch.charCodeAt(0));
+    const claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, clave, b.slice(12));
+    m = JSON.parse(new TextDecoder().decode(claro));
+  } catch { return; }              // mensaje ajeno o corrupto
+  if (soyAnfitrion) delInvitado(m); else delAnfitrion(m);
+}
+
+function conectar(url) {
+  return new Promise((ok, mal) => {
+    const c = mqtt.connect(url, { connectTimeout: 6000, reconnectPeriod: 2000, keepalive: 30 });
+    const t = setTimeout(() => { c.end(true); mal(new Error('sin conexión')); }, 7000);
+    c.once('connect', () => { clearTimeout(t); ok(c); });
+    c.on('error', () => {});
+  });
+}
+async function prepararSala() {
+  clave = await crypto.subtle.importKey('raw', await sha('clave:' + codigo), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  tema = 'poker2/' + [...await sha('tema:' + codigo)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
+  cliente.on('message', (_, p) => recibir(p.toString()));
+  await new Promise(ok => cliente.subscribe(`${tema}/${soyAnfitrion ? 'i' : 'a'}`, ok));
+  history.replaceState(null, '', '#sala=' + codigo);
+  pantallaEncendida();
+}
+
+async function crear() {
+  soyAnfitrion = true;
+  for (let i = 0; i < BROKERS.length; i++) {
+    try { cliente = await conectar(BROKERS[i]); } catch { continue; }
+    codigo = i + Array.from({ length: 8 }, () => LETRAS[azar(LETRAS.length)]).join('');
+    await prepararSala();
+    salvar();
+    return esperar('Mesa creada', 'Esperando a tu rival… No cierres esta página.');
+  }
+  throw new Error('No se puede conectar con ningún servidor.');
+}
+async function reanudar(dato) {            // anfitrión o invitado que recarga la página
+  soyAnfitrion = !!dato;
+  if (dato) ({ partida, invitado, miNombre } = dato);
+  cliente = await conectar(BROKERS[Number(codigo[0])]);
+  await prepararSala();
+  if (soyAnfitrion) {
+    if (partida) pintar(vista(partida, 0));
+    else esperar('Mesa creada', 'Esperando a tu rival… No cierres esta página.');
+  } else {
+    guardar('pk:inv:' + codigo, '1');
+    esperar('Entrando en la mesa', 'Buscando al anfitrión…');
+    saludar();
+  }
+}
+function esperar(titulo, texto) {
+  $('inicio').hidden = true; $('mesa').hidden = true; $('espera').hidden = false;
+  $('titulo-espera').textContent = titulo;
+  $('estado-espera').textContent = texto;
+  $('codigo').textContent = codigo;
+  $('compartir').hidden = !soyAnfitrion;
+}
+function salvar() { guardar('pk:anf:' + codigo, JSON.stringify({ partida, invitado, miNombre })); }
+
+function difundir() {                       // el anfitrión guarda, pinta y envía
+  salvar();
+  pintar(vista(partida, 0));
+  enviar({ t: 'vista', para: invitado, v: vista(partida, 1) });
+}
+function delInvitado(m) {
+  if (m.t === 'hola') {
+    if (invitado && m.id !== invitado) return enviar({ t: 'llena', para: m.id });
+    visto = Date.now();
+    if (!invitado) {
+      invitado = m.id;
+      partida = nuevaPartida(miNombre, String(m.nombre).slice(0, 12) || 'Rival');
+      return difundir();
+    }
+    return enviar({ t: 'vista', para: invitado, v: vista(partida, 1) });
+  }
+  if (m.id !== invitado || !partida) return;
+  visto = Date.now();
+  // seq y mano evitan aplicar mensajes repetidos o atrasados
+  if (m.t === 'act' && m.seq === partida.seq && accion(partida, 1, m.tipo, m.cantidad)) difundir();
+  if (m.t === 'listo' && m.mano === partida.mano && marcarListo(partida, 1)) difundir();
+}
+function delAnfitrion(m) {
+  if (m.para !== miId) return;
+  if (m.t === 'llena') return esperar('Mesa completa', 'Ya hay dos jugadores en esta mesa.');
+  if (m.t !== 'vista') return;
+  visto = Date.now();
+  if (!V || m.v.seq > V.seq) pintar(m.v);
+}
+function saludar() { enviar({ t: 'hola', id: miId, nombre: miNombre }); }
+
+// ---------- Interfaz ----------
+const PALOS = ['♠', '♥', '♦', '♣'];
+const FIG = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+
+function dibujarCartas(caja, cartas) {
+  caja.replaceChildren(...cartas.map(c => {
+    const d = document.createElement('div');
+    d.className = 'carta';
+    if (c === undefined) d.classList.add('hueco');
+    else if (c === null) d.classList.add('dorso');
+    else {
+      if (palo(c) === 1 || palo(c) === 2) d.classList.add('roja');
+      const v = document.createElement('span'), p = document.createElement('span');
+      v.textContent = FIG[rango(c)] || rango(c);
+      p.textContent = PALOS[palo(c)] + '\uFE0E';
+      d.append(v, p);
+    }
+    return d;
+  }));
+}
+function dibujarJugador(id, x, turno, extra) {
+  const e = $(id);
+  e.classList.toggle('turno', turno);
+  e.querySelector('.nom').textContent = (x.dealer ? 'Ⓓ ' : '') + x.nombre;
+  e.querySelector('.fic').textContent = `${x.fichas} fichas`;
+  dibujarCartas(e.querySelector('.cartas'), x.cartas);
+  e.querySelector('.info').textContent =
+    [x.apuesta ? `Apuesta: ${x.apuesta}` : '', x.ultima, extra].filter(Boolean).join(' · ');
+}
+function pintar(v) {
+  V = v;
+  $('inicio').hidden = true; $('espera').hidden = true; $('mesa').hidden = false;
+  $('titulo').textContent = `Mano ${v.mano} · Ciegas ${CIEGA_P}/${CIEGA_G}`;
+  const fin = v.fase !== 'juego';
+  dibujarJugador('rival', v.rival, v.turnoRival, fin && v.rival.listo ? '✔ listo' : '');
+  dibujarJugador('yo', v.yo, v.miTurno, v.yo.jugada);
+  dibujarCartas($('comunes'), [0, 1, 2, 3, 4].map(i => v.mesa[i]));
+  $('bote').textContent = fin ? '' : `Bote: ${v.bote + v.yo.apuesta + v.rival.apuesta}`;
+  $('mensaje').textContent = fin ? v.msg : v.miTurno ? 'Te toca' : `Turno de ${v.rival.nombre}`;
+  $('botones').hidden = !v.miTurno;
+  $('listo').hidden = !fin;
+  $('listo').disabled = v.yo.listo;
+  $('listo').textContent = v.yo.listo ? 'Esperando al rival…' : v.fase === 'final' ? 'Revancha' : 'Siguiente mano';
+  $('igualar').textContent = v.deuda ? `Igualar ${v.deuda}` : 'Pasar';
+  const l = v.miTurno && v.limites;
+  $('apostar').hidden = !l;
+  $('subir').hidden = !l;
+  if (l) {
+    const r = $('cantidad');
+    r.min = l.min; r.max = l.max; r.value = l.min;
+    rotular();
+  }
+}
+function rotular() {
+  const n = Number($('cantidad').value);
+  const verbo = n === V.limites.max ? 'All-in' : V.apuestaMax ? 'Subir a' : 'Apostar';
+  $('subir').textContent = `${verbo} ${n}`;
+}
+function jugar(tipo, cantidad) {
+  if (soyAnfitrion) { if (accion(partida, 0, tipo, cantidad)) difundir(); }
+  else enviar({ t: 'act', id: miId, seq: V.seq, tipo, cantidad });
+}
+
+$('retirar').onclick = () => {
+  if (V.deuda || confirm('Puedes pasar gratis. ¿Seguro que quieres retirarte?')) jugar('retirar');
+};
+$('igualar').onclick = () => jugar('igualar');
+$('subir').onclick = () => jugar('subir', Number($('cantidad').value));
+$('cantidad').oninput = rotular;
+$('apostar').onclick = e => {
+  const t = e.target.dataset.t;
+  if (!t) return;
+  const bote = V.bote + V.yo.apuesta + V.rival.apuesta + V.deuda;
+  const n = { min: V.limites.min, max: V.limites.max,
+              medio: V.apuestaMax + Math.round(bote / 2), bote: V.apuestaMax + bote }[t];
+  $('cantidad').value = Math.min(V.limites.max, Math.max(V.limites.min, n));
+  rotular();
+};
+$('listo').onclick = () => {
+  if (soyAnfitrion) { if (marcarListo(partida, 0)) difundir(); }
+  else enviar({ t: 'listo', id: miId, mano: V.mano });
+};
+
+function nombreValido() {
+  miNombre = $('nombre').value.trim().slice(0, 12);
+  if (!miNombre) { $('aviso').textContent = 'Escribe tu nombre.'; return false; }
+  guardar('pk:nombre', miNombre);
+  return true;
+}
+async function intentar(f) {
+  $('aviso').textContent = 'Conectando…';
+  $('crear').disabled = $('unirse').disabled = true;
+  try { await f(); $('aviso').textContent = ''; }
+  catch { $('aviso').textContent = 'No se ha podido conectar. Revisa la red y vuelve a intentarlo.'; }
+  $('crear').disabled = $('unirse').disabled = false;
+}
+$('crear').onclick = () => { if (nombreValido()) intentar(crear); };
+$('unirse').onclick = () => {
+  if (!nombreValido()) return;
+  const c = $('entrada').value.trim().toUpperCase();
+  if (!/^[0-2][A-Z2-9]{8}$/.test(c)) { $('aviso').textContent = 'Código de mesa no válido.'; return; }
+  codigo = c;
+  intentar(() => reanudar(null));
+};
+$('compartir').onclick = async () => {
+  const url = location.href;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Póker para dos', text: '¿Una partida?', url });
+    else { await navigator.clipboard.writeText(url); $('estado-espera').textContent = 'Enlace copiado.'; }
+  } catch {}
+};
+function salir() {
+  borrar('pk:anf:' + codigo); borrar('pk:inv:' + codigo);
+  location.href = location.pathname;
+}
+$('salir').onclick = () => { if (confirm('¿Abandonar la mesa?')) salir(); };
+$('cancelar').onclick = salir;
+
+async function pantallaEncendida() { try { await navigator.wakeLock.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !cliente) return;
+  pantallaEncendida();
+  if (soyAnfitrion && partida) difundir(); else if (!soyAnfitrion) saludar();
+});
+
+setInterval(() => {                          // latido y estado de la conexión
+  if (!cliente) return;
+  if (!soyAnfitrion) saludar();
+  const caido = !cliente.connected;
+  const sinRival = (soyAnfitrion ? partida : V) && Date.now() - visto > 10000;
+  $('conexion').textContent = caido ? 'Reconectando…' : sinRival ? 'Tu rival no responde…' : '';
+}, 3000);
+
+$('nombre').value = leer('pk:nombre') || '';
+(function arrancar() {
+  const m = location.hash.match(/^#sala=([0-2][A-Z2-9]{8})$/);
+  if (!m) return;
+  codigo = m[1];
+  $('entrada').value = codigo;
+  let dato = null;
+  try { dato = JSON.parse(leer('pk:anf:' + codigo)); } catch {}
+  miNombre = $('nombre').value;
+  if (dato || leer('pk:inv:' + codigo)) intentar(() => reanudar(dato));
+  else $('aviso').textContent = 'Te han invitado: escribe tu nombre y pulsa Unirse.';
+})();
+</script>
+</body>
+</html>
